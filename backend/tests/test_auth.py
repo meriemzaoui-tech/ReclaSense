@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
 from app.database import SessionLocal
@@ -15,30 +17,29 @@ def test_health_check() -> None:
 
 
 def test_login_valid_credentials() -> None:
+    email = f"test.login.{uuid4().hex}@reclasense.test"
     db = SessionLocal()
-    try:
-        user = db.query(User).filter(User.email == "admin@reclasense.local").first()
-        if user is None:
-            db.add(
-                User(
-                    email="admin@reclasense.local",
-                    password_hash=hash_password("secret123"),
-                    role="Responsable",
-                    full_name="Admin",
-                )
-            )
-            db.commit()
-    finally:
-        db.close()
-
-    response = client.post(
-        "/auth/login",
-        json={"email": "admin@reclasense.local", "password": "secret123"},
+    user = User(
+        email=email,
+        password_hash=hash_password("test-password"),
+        role="Responsable",
+        full_name="Test Login",
     )
-    assert response.status_code == 200
-    assert "access_token" in response.json()
-    assert decode_access_token(response.json()["access_token"])["role"] == "Responsable"
-    assert response.json()["token_type"] == "bearer"
+    db.add(user)
+    db.commit()
+    try:
+        response = client.post(
+            "/auth/login",
+            json={"email": email, "password": "test-password"},
+        )
+        assert response.status_code == 200
+        assert "access_token" in response.json()
+        assert decode_access_token(response.json()["access_token"])["role"] == "Responsable"
+        assert response.json()["token_type"] == "bearer"
+    finally:
+        db.delete(user)
+        db.commit()
+        db.close()
 
 
 def test_login_invalid_credentials() -> None:
