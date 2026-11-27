@@ -1,6 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-router = APIRouter(prefix="/stats", tags=["stats"])
+from app.security import require_role
+
+router = APIRouter(
+    prefix="/stats", tags=["stats"], dependencies=[Depends(require_role("Agent", "Responsable"))]
+)
 
 
 @router.get("/dashboard")

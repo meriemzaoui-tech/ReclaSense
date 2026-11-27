@@ -23,7 +23,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> dict:
             detail="Email ou mot de passe incorrect",
         )
 
-    token = create_access_token(subject=user.email, expires_minutes=60)
+    role = user.role.value if hasattr(user.role, "value") else user.role
+    token = create_access_token(subject=user.email, role=role, expires_minutes=60)
     return {"access_token": token, "token_type": "bearer"}
 
 

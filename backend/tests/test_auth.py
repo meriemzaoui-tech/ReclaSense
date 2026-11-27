@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app.database import SessionLocal
 from app.main import app
 from app.models.user import User
-from app.security import hash_password
+from app.security import decode_access_token, hash_password
 
 client = TestClient(app)
 
@@ -37,6 +37,7 @@ def test_login_valid_credentials() -> None:
     )
     assert response.status_code == 200
     assert "access_token" in response.json()
+    assert decode_access_token(response.json()["access_token"])["role"] == "Responsable"
     assert response.json()["token_type"] == "bearer"
 
 
