@@ -29,7 +29,7 @@ SERVICE_BY_CATEGORY = {
     "C3": "Qualité",
     "C4": "Retours",
     "C5": "Client",
-    "C6": "Client",
+    "C6": None,
 }
 
 
@@ -40,12 +40,20 @@ def _bool_to_status(existing: bool) -> str:
 def ensure_categories(db) -> list[dict[str, Any]]:
     created_or_ignored: list[dict[str, Any]] = []
     for code, label in CATEGORIES:
-        exists_value = db.query(exists().where(Categorie.code == code)).scalar()
+        category = db.query(Categorie).filter_by(code=code).first()
+        service_name = SERVICE_BY_CATEGORY[code]
+        service = db.query(Service).filter_by(name=service_name).first() if service_name else None
+        exists_value = category is not None
         if exists_value:
+            category.service_id = service.id if service else None
             created_or_ignored.append({"type": "categorie", "code": code, "status": "ignoré", "label": label})
             continue
 
-        category = Categorie(code=code, label=label)
+        category = Categorie(
+            code=code,
+            label=label,
+            service_id=service.id if service else None,
+        )
         db.add(category)
         created_or_ignored.append({"type": "categorie", "code": code, "status": "crée", "label": label})
 
@@ -56,6 +64,8 @@ def ensure_categories(db) -> list[dict[str, Any]]:
 def ensure_services(db) -> list[dict[str, Any]]:
     created_or_ignored: list[dict[str, Any]] = []
     for code, service_name in SERVICE_BY_CATEGORY.items():
+        if service_name is None:
+            continue
         exists_value = db.query(exists().where(Service.name == service_name)).scalar()
         if exists_value:
             created_or_ignored.append({"type": "service", "code": code, "service": service_name, "status": "ignoré"})
@@ -94,8 +104,8 @@ def main() -> None:
     print("Démarrage du seed ReclaSense...")
     db = SessionLocal()
     try:
-        categories = ensure_categories(db)
         services = ensure_services(db)
+        categories = ensure_categories(db)
         admin = ensure_admin_user(db)
 
         print("\nRésultat du seed :")

@@ -19,5 +19,5 @@ class Reclamation(Base):
     archivee = Column(Boolean, default=False, nullable=False)
     date_creation = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    client_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    client_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     categorie_validee_id = Column(Integer, ForeignKey("categories.id"), nullable=True, index=True)
