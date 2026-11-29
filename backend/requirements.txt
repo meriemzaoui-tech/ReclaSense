@@ -17,3 +17,4 @@ numpy
 joblib
 pytest
 httpx
+email-validator
