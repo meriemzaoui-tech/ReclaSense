@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -20,6 +22,25 @@ class ReclamationCreate(BaseModel):
     @field_validator("texte", mode="before")
     @classmethod
     def strip_text(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class CategorieValidationRequest(BaseModel):
+    categorie_id: int = Field(gt=0)
+
+
+class StatutUpdateRequest(BaseModel):
+    statut: Literal["Nouveau", "À vérifier", "En cours", "Résolu", "Clôturé"]
+
+
+class NoteInternalCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=5000)
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def strip_content(cls, value: str) -> str:
         return value.strip() if isinstance(value, str) else value
 
     model_config = ConfigDict(extra="forbid")
