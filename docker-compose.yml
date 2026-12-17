@@ -22,12 +22,15 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      CLASSIFIER_MODEL_PATH: /app/ml/models/classifier.joblib
     depends_on:
       - db
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - ./ml:/app/ml:ro
 
   frontend:
     image: node:20-alpine

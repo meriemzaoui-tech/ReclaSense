@@ -30,6 +30,8 @@ ml/models/*
 !ml/data/raw/.gitkeep
 !ml/data/processed/.gitkeep
 !ml/models/.gitkeep
+!ml/models/classifier.joblib
+!ml/models/metadata.json
 
 # OS / editor
 .DS_Store

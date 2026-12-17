@@ -1,40 +1,54 @@
 from __future__ import annotations
 
+import os
+import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
-
-MODEL_PATH = Path(__file__).resolve().parents[3] / "ml" / "models" / "classification_model.joblib"
+from typing import Protocol
 
 
-class ClassificationModelUnavailableError(RuntimeError):
-    """Raised when the trained ML model is not available on disk."""
+SOURCE_PATH = Path(__file__).resolve()
+PROJECT_ROOT = SOURCE_PATH.parents[3]
+if not (PROJECT_ROOT / "ml").is_dir():
+    PROJECT_ROOT = SOURCE_PATH.parents[2]
+DEFAULT_MODEL_PATH = PROJECT_ROOT / "ml" / "models" / "classifier.joblib"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 
-def classification_available() -> bool:
-    return MODEL_PATH.exists()
+@dataclass(frozen=True)
+class PredictionResult:
+    category_code: str
+    score: float
+    version: str
 
 
-def predict_category(text: str, *, threshold: float | None = None) -> dict[str, Any]:
-    """Return a prediction payload for a claimant message.
+class Classifieur(Protocol):
+    def predict(self, text: str) -> PredictionResult: ...
 
-    The real model is intentionally isolated behind this service. If the model is
-    missing, the application can continue in manual mode and let the agent decide.
-    """
-    if not classification_available():
-        raise ClassificationModelUnavailableError(
-            f"Le modèle IA n'est pas disponible : {MODEL_PATH}. "
-            "L'application peut continuer en mode manuel."
+
+class SklearnClassifieur:
+    """Classifieur sklearn chargé à la première prédiction et conservé en mémoire."""
+
+    def __init__(self, model_path: str | Path | None = None) -> None:
+        configured_path = model_path or os.getenv("CLASSIFIER_MODEL_PATH") or DEFAULT_MODEL_PATH
+        self.model_path = Path(configured_path).expanduser()
+
+    def predict(self, text: str) -> PredictionResult:
+        from ml.src.predict import get_model_version, predict
+
+        category_code, score = predict(text, model_path=self.model_path)
+        return PredictionResult(
+            category_code=category_code,
+            score=score,
+            version=get_model_version(self.model_path),
         )
 
-    payload = {
-        "category_code": "C6",
-        "score": 0.0,
-        "version_model": "unavailable",
-        "threshold": threshold or 0.75,
-        "source": "ml_model",
-    }
-    return payload
+_default_classifier: Classifieur | None = None
 
 
-def classify_text(text: str, *, threshold: float | None = None) -> dict[str, Any]:
-    return predict_category(text, threshold=threshold)
+def get_classifieur() -> Classifieur:
+    global _default_classifier
+    if _default_classifier is None:
+        _default_classifier = SklearnClassifieur()
+    return _default_classifier

@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models import Categorie, HistoriqueAction, Note, Prediction, Reclamation, Service, User
+from app.services.classification_service import PredictionResult
 from app.security import create_access_token
 
 
@@ -32,7 +33,12 @@ def test_db():
 
 
 @pytest.fixture
-def client(test_db):
+def client(test_db, monkeypatch):
+    class MissingClassifier:
+        def predict(self, text):
+            raise FileNotFoundError("test model missing")
+
+    monkeypatch.setattr("app.routers.reclamations.get_classifieur", lambda: MissingClassifier())
     def override_get_db():
         yield test_db
 
@@ -92,9 +98,36 @@ def test_valid_deposit_creates_anonymous_claim_and_history(client: TestClient, t
     assert re.fullmatch(r"REC-\d{8}-[A-F0-9]{6}", reference)
     reclamation = test_db.query(Reclamation).filter_by(reference_unique=reference).one()
     assert reclamation.client_id is None
-    assert reclamation.statut == "Nouveau"
-    action = test_db.query(HistoriqueAction).filter_by(reclamation_id=reclamation.id).one()
-    assert action.nouvelle_valeur == "Nouveau"
+    assert reclamation.statut == "\u00c0 v\u00e9rifier"
+    actions = test_db.query(HistoriqueAction).filter_by(reclamation_id=reclamation.id).all()
+    assert [action.nouvelle_valeur for action in actions] == ["Nouveau", "\u00c0 v\u00e9rifier"]
+    assert test_db.query(Prediction).filter_by(reclamation_id=reclamation.id).count() == 0
+
+
+@pytest.mark.parametrize(("score", "expected_status"), [(0.91, "Nouveau"), (0.42, "\u00c0 v\u00e9rifier")])
+def test_deposit_records_prediction_and_applies_confidence_threshold(
+    client: TestClient, test_db, monkeypatch, score: float, expected_status: str
+) -> None:
+    category = _create_category(test_db, "C1", "Facturation")
+
+    class SimulatedClassifier:
+        def predict(self, text: str) -> PredictionResult:
+            return PredictionResult("C1", score, "test-v1")
+
+    monkeypatch.setattr(
+        "app.routers.reclamations.get_classifieur", lambda: SimulatedClassifier()
+    )
+    response = client.post("/reclamations/", json={"texte": "Remboursement demande."})
+
+    assert response.status_code == 201
+    claim = test_db.query(Reclamation).filter_by(
+        reference_unique=response.json()["reference_suivi"]
+    ).one()
+    prediction = test_db.query(Prediction).filter_by(reclamation_id=claim.id).one()
+    assert (prediction.categorie_proposee_id, prediction.score_confiance, prediction.version_modele) == (
+        category.id, score, "test-v1"
+    )
+    assert claim.statut == expected_status
 
 
 @pytest.mark.parametrize("texte", ["", "   "])
@@ -348,7 +381,7 @@ def test_cannot_start_processing_before_category_has_service(client: TestClient,
     )
 
     assert response.status_code == 409
-    assert test_db.query(Reclamation).filter_by(id=reclamation.id).one().statut == "Nouveau"
+    assert test_db.query(Reclamation).filter_by(id=reclamation.id).one().statut == "\u00c0 v\u00e9rifier"
 
 
 def test_status_changes_are_audited(client: TestClient, test_db) -> None:
@@ -370,11 +403,12 @@ def test_status_changes_are_audited(client: TestClient, test_db) -> None:
     history = (
         test_db.query(HistoriqueAction)
         .filter_by(reclamation_id=reclamation.id, action="Changement de statut")
-        .one()
+        .order_by(HistoriqueAction.id)
+        .all()
     )
 
     assert response.status_code == 200
-    assert (history.ancienne_valeur, history.nouvelle_valeur) == ("Nouveau", "En cours")
+    assert (history[-1].ancienne_valeur, history[-1].nouvelle_valeur) == ("\u00c0 v\u00e9rifier", "En cours")
 
 
 def test_internal_detail_notes_and_logical_archiving(client: TestClient, test_db) -> None:

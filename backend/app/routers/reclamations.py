@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models.categorie import Categorie
 from app.models.historique_action import HistoriqueAction
@@ -21,6 +22,7 @@ from app.schemas.reclamation import (
     StatutUpdateRequest,
 )
 from app.security import require_role
+from app.services.classification_service import get_classifieur
 
 router = APIRouter(prefix="/reclamations", tags=["reclamations"])
 
@@ -104,9 +106,45 @@ def create_reclamation(
         except IntegrityError:
             db.rollback()
             continue
+        # The claim is committed before the AI call.
+        try:
+            result = get_classifieur().predict(payload.texte)
+            category = db.query(Categorie).filter_by(code=result.category_code).first()
+            if category is None:
+                raise ValueError(f"Unknown category code: {result.category_code}")
+            db.add(
+                Prediction(
+                    reclamation_id=reclamation.id,
+                    categorie_proposee_id=category.id,
+                    score_confiance=result.score,
+                    version_modele=result.version,
+                )
+            )
+            if result.score < get_settings().confidence_threshold:
+                reclamation.statut = "\u00c0 v\u00e9rifier"
+                db.add(HistoriqueAction(
+                    reclamation_id=reclamation.id,
+                    action="Changement de statut",
+                    ancienne_valeur="Nouveau",
+                    nouvelle_valeur="\u00c0 v\u00e9rifier",
+                ))
+            db.commit()
+        except Exception:
+            # AI failures leave the claim available for manual handling.
+            db.rollback()
+            saved_reclamation = db.query(Reclamation).filter_by(reference_unique=reference).one()
+            if saved_reclamation.statut != "\u00c0 v\u00e9rifier":
+                saved_reclamation.statut = "\u00c0 v\u00e9rifier"
+                db.add(HistoriqueAction(
+                    reclamation_id=saved_reclamation.id,
+                    action="Changement de statut",
+                    ancienne_valeur="Nouveau",
+                    nouvelle_valeur="\u00c0 v\u00e9rifier",
+                ))
+                db.commit()
         return {"reference_suivi": reference}
 
-    raise RuntimeError("Impossible de générer une référence de suivi unique.")
+    raise RuntimeError("Impossible de generer une reference de suivi unique.")
 
 
 @router.get("/{reference}", response_model=None)

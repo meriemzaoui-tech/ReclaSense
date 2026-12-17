@@ -1,0 +1,29 @@
+Rapport d'évaluation du classifieur de réclamations
+Date UTC : 2026-12-17T20:15:01.752374+00:00
+
+Accuracy : 0.5278
+F1 macro : 0.5227
+Temps d'inférence moyen : 2.2465 ms/texte
+
+Précision et rappel par classe :
+              precision    recall  f1-score   support
+
+          C1       0.44      0.80      0.57         5
+          C2       1.00      0.29      0.44         7
+          C3       0.67      0.40      0.50         5
+          C4       0.12      0.17      0.14         6
+          C5       0.60      1.00      0.75         6
+          C6       1.00      0.57      0.73         7
+
+    accuracy                           0.53        36
+   macro avg       0.64      0.54      0.52        36
+weighted avg       0.66      0.53      0.53        36
+
+Matrice de confusion (ordre des classes trié) :
+[[4, 0, 0, 1, 0, 0], [3, 2, 0, 2, 0, 0], [0, 0, 2, 3, 0, 0], [2, 0, 1, 1, 2, 0], [0, 0, 0, 0, 6, 0], [0, 0, 0, 1, 2, 4]]
+
+Résultats par langue :
+- ar : accuracy=0.8750, F1 macro=0.8889
+- darija_ar : accuracy=0.4286, F1 macro=0.2778
+- darija_rom : accuracy=0.5000, F1 macro=0.4556
+- fr : accuracy=0.3636, F1 macro=0.2444
