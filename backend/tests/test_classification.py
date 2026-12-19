@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from app.services.classification_service import PredictionResult, SklearnClassifieur
 
 
@@ -36,6 +38,7 @@ def test_model_is_loaded_lazily_and_only_once(monkeypatch, tmp_path: Path) -> No
     )
     _load_model.cache_clear()
     _load_model_version.cache_clear()
+
     classifier = SklearnClassifieur(model_path)
 
     assert loads == []
@@ -45,3 +48,12 @@ def test_model_is_loaded_lazily_and_only_once(monkeypatch, tmp_path: Path) -> No
 
     _load_model.cache_clear()
     _load_model_version.cache_clear()
+
+
+def test_missing_model_is_reported_as_optional_classifier_failure(tmp_path: Path) -> None:
+    from app.services.classification_service import ClassifierUnavailable
+
+    classifier = SklearnClassifieur(tmp_path / "missing.joblib")
+
+    with pytest.raises(ClassifierUnavailable):
+        classifier.predict("Texte de test")

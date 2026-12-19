@@ -1,5 +1,4 @@
-from sqlalchemy import Column, Integer, String, Enum
-from sqlalchemy.orm import declarative_mixin
+from sqlalchemy import Boolean, Column, Enum, Integer, String, true
 
 from app.database import Base
 
@@ -12,3 +11,4 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     role = Column(Enum("Client", "Agent", "Responsable", name="user_role"), nullable=False)
     full_name = Column(String(255), nullable=True)
+    actif = Column(Boolean, default=True, server_default=true(), nullable=False)

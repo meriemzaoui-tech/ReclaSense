@@ -17,7 +17,7 @@ class LoginRequest(BaseModel):
 @router.post("/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> dict:
     user = db.query(User).filter(User.email == payload.email).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    if not user or not user.actif or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email ou mot de passe incorrect",
@@ -44,8 +44,3 @@ def get_me(current_user: dict = Depends(get_current_user), db: Session = Depends
         "full_name": user.full_name,
         "role": user.role.value if hasattr(user.role, "value") else user.role,
     }
-
-
-@router.post("/register")
-def register() -> dict:
-    return {"message": "Endpoint d'inscription à implémenter"}

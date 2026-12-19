@@ -1,81 +1,73 @@
 # RéclaSense – État du projet
 
-Dernière mise à jour : 26 novembre 2026
+Dernière mise à jour : 18 décembre 2026
 
 ## Contexte
 
-PFE « RéclaSense – Classification intelligente des réclamations clients multilingues » : plateforme web de gestion des réclamations (entreprise marocaine fictive de e-commerce) avec un module NLP qui propose une catégorie (C1 à C6). Langues : français, arabe standard, darija (caractères arabes ; romanisée en option).
+PFE « RéclaSense – Classification intelligente des réclamations clients multilingues » : application de gestion des réclamations d’une entreprise e-commerce fictive, avec proposition de catégorie C1–C6 par un modèle NLP. Langues visées : français, arabe standard et darija.
 
-Documents de référence dans `docs/` : cahier des charges et dossier de conception, diagrammes (cas d'utilisation, séquence, activité, modèle de données). **Les respecter.**
+Documents de conception et diagrammes : `docs/`. La proposition IA ne remplace jamais la décision de l’agent.
 
-## Règles métier à respecter
+## Stack et structure
 
-- La catégorie proposée par l'IA n'est **jamais** la décision finale. La catégorie validée par l'agent est stockée **séparément** de la prédiction.
-- La validation humaine est **obligatoire** avant l'affectation, même si le score est élevé.
-- Le service concerné est déterminé à partir de la **catégorie validée** (règle configurable).
-- Confiance < seuil → statut « À vérifier » (file de vérification). C6 « Autre / non classable » n'est **pas** une valeur par défaut.
-- Si le module IA est indisponible : aucune prédiction enregistrée, statut « À vérifier », traitement manuel possible.
-- Statuts : Nouveau, À vérifier, En cours, Résolu, Clôturé.
-- `HistoriqueAction` : validation/correction de catégorie, affectation au service, changements de statut.
-- Une prédiction conserve le score de confiance et la version du modèle ; une réclamation peut avoir plusieurs prédictions.
-- Mots de passe stockés hachés. `.env` n'est jamais commité.
+- Back-end : Python, FastAPI, SQLAlchemy et Alembic (`backend/`)
+- Base : MySQL 8.0
+- IA : scikit-learn, TF-IDF ; modèle et métadonnées dans `ml/models/`
+- Front-end : React, TypeScript et Vite (`frontend/`), hors périmètre de la présente mise à jour
+- Tests back-end : pytest
+- Configuration locale : `.env` à la racine (ignoré par Git), modèle optionnel
 
-## Stack
+## État réalisé
 
-- Base de données : **MySQL 8.0** (au lieu de PostgreSQL proposé dans la fiche)
-- Back-end : Python + FastAPI, SQLAlchemy, Alembic
-- IA / NLP : scikit-learn (baseline TF-IDF + régression logistique / SVM) ; modèles Hugging Face en comparaison
-- Front-end : React + TypeScript (Vite) – pas encore initialisé
-- Conteneurisation : Docker Compose
-- Tests : pytest (back-end), Vitest (front-end)
-- Environnement : Python 3.15.0, Node v24.19.0 / npm 11.17.0, VS Code
+- API FastAPI raccordée : authentification, réclamations, agents, statistiques et santé.
+- Dépôt de réclamation avec référence de suivi, prédiction persistée (catégorie proposée, confiance et version du modèle), lorsque l’inférence réussit.
+- Seuil `CONFIDENCE_THRESHOLD` (0,75 par défaut) : un score inférieur mène à « À vérifier ». Modèle absent ou erreur d’inférence : aucune prédiction enregistrée, statut « À vérifier » et dépôt accepté. C6 n’est pas une valeur de repli.
+- Catégorie proposée distincte de la catégorie validée ; l’affectation dépend de la catégorie validée.
+- Statistiques accessibles aux rôles Agent et Responsable : volume, répartition par statut et catégorie validée, taux de correction, délai moyen de résolution en heures et dossiers « À vérifier ». Filtres de période fondés sur la date de création.
+- Gestion des comptes Agent réservée au Responsable : création avec mot de passe haché, liste, détail, désactivation, réactivation et dossiers dérivés de `HistoriqueAction`.
+- `/auth/register` supprimée au profit de `POST /agents/`. Les comptes inactifs ne peuvent pas se connecter.
+- Migration `20261218_01_user_actif.py` créée pour ajouter `users.actif`, avec valeur par défaut active. **À appliquer** sur les bases existantes ; elle n’a pas été exécutée dans cette tâche.
+- Routes de réclamations : dépôt, suivi, liste/filtres, détail interne, validation/correction de catégorie, changement de statut, historique, notes et archivage logique.
+- Tests : `python -m pytest -q` depuis `backend/` — 65 tests passent.
 
-## Structure
+## Prochaines étapes du projet
 
-- `backend/` : API FastAPI (`app/`), migrations Alembic
-- `ml/` : corpus, entraînement et évaluation
-- `frontend/` : à initialiser
-- `docs/` : documents de conception
-- `docker-compose.yml`, `.env` (non versionné), `.env.example`
+1. Initialiser ou finaliser l’interface React/TypeScript (non modifiée ici).
+2. Valider l’association catégorie → service et le jeu de données avec l’encadrant.
+3. Enrichir le corpus annoté, évaluer la baseline par langue et comparer d’autres modèles NLP.
+4. Finaliser le déploiement Docker et la documentation de livraison.
+5. Préparer le rapport final et les soutenances.
 
-## Fait
+## Commandes back-end
 
-- [x] Environnement installé (Python, Node, MySQL, VS Code)
-- [x] Base MySQL `reclasense` et utilisateur dédié ; `.env` créé, connexion validée
-- [x] Structure du projet (backend et ml) ; venv et dépendances installées
-- [x] API FastAPI lancée avec uvicorn ; Swagger `/docs` accessible (route `/health`)
-- [x] Migration Alembic initiale : 8 tables (users, categories, services, reclamations, predictions, historique_actions, notes, alembic_version)
-- [x] Seed (`python -m app.seed`) : catégories C1–C6, services, compte Responsable
-- [x] Dépôt Git initialisé, `.gitignore` vérifié (`.env` ignoré)
-- [ ] Premier commit
+Depuis la racine :
 
-## À faire (dans cet ordre)
+```powershell
+Copy-Item .env.example .env
+```
 
-1. Raccorder les routers dans `main.py` : authentification (login, rôles Agent / Responsable), puis réclamations (dépôt avec référence de suivi, suivi par référence, liste/filtres/détail, validation ou correction de la catégorie, affectation, statuts, historique, notes, tableau de bord)
-2. Interface `Classifieur` + seuil de confiance + comportement si IA indisponible
-3. Tests pytest du back-end
-4. Initialiser le front-end Vite + React + TypeScript (FR avec option arabe RTL)
-5. GitHub, Docker Compose
-6. Corpus annoté + guide d'annotation, baseline TF-IDF, évaluation par langue, puis comparaison avec des modèles Hugging Face
-7. Documentation d'installation et rapport final
+Renseigner les paramètres MySQL, `JWT_SECRET` et `SEED_ADMIN_PASSWORD` dans `.env`. MySQL peut être démarré par `docker compose up -d db`.
 
-## Commandes (à adapter si besoin)
+Installation, depuis la racine :
 
-Depuis `backend/` avec le venv activé :
+```powershell
+Set-Location backend
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-- Lancer l'API : `uvicorn app.main:app --reload`
-- Migrations : `alembic upgrade head`
-- Seed : `python -m app.seed`
-- Tests : `pytest`
+Depuis `backend/`, avec le venv activé et la base disponible :
 
-Front-end (quand il existera) : `npm install` puis `npm run dev`.
+```powershell
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+python -m pytest -q
+```
 
-## Points à confirmer avec l'encadrant
+`alembic upgrade head` applique notamment la migration `20261218_01` sur une base existante. Le seed crée les catégories/services et le Responsable `admin@reclasense.local`. La documentation interactive est disponible à `/docs`.
 
-- Le client a-t-il un compte (rôle Client) ou suit-il son dossier uniquement avec la référence de suivi ?
-- Quels services prévoir, et quelle association catégorie → service (notamment C6) ?
-- La darija romanisée (facultative) est-elle incluse dans le corpus ?
+## Références de conception
 
-## Rapports d'avancement (Google Classroom)
-
-15 novembre, 6 décembre, 27 décembre 2026 ; 17 janvier, 7 février, 28 février, 21 mars 2027.
+Les documents métier et diagrammes de référence sont conservés dans `docs/`. Les règles à préserver : validation humaine obligatoire, catégorie proposée distincte de la catégorie validée, aucun repli sur C6 et traitement manuel possible lorsque l’IA est indisponible.

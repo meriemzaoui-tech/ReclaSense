@@ -35,14 +35,21 @@ class SklearnClassifieur:
         self.model_path = Path(configured_path).expanduser()
 
     def predict(self, text: str) -> PredictionResult:
-        from ml.src.predict import get_model_version, predict
+        try:
+            from ml.src.predict import get_model_version, predict
 
-        category_code, score = predict(text, model_path=self.model_path)
-        return PredictionResult(
-            category_code=category_code,
-            score=score,
-            version=get_model_version(self.model_path),
-        )
+            category_code, score = predict(text, model_path=self.model_path)
+            return PredictionResult(
+                category_code=category_code,
+                score=score,
+                version=get_model_version(self.model_path),
+            )
+        except Exception as exc:
+            raise ClassifierUnavailable("Le modèle de classification est indisponible.") from exc
+
+
+class ClassifierUnavailable(RuntimeError):
+    """Raised when the optional ML model cannot produce a prediction."""
 
 _default_classifier: Classifieur | None = None
 

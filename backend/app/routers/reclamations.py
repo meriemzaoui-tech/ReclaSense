@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 import secrets
 from typing import Any, Literal
 
@@ -25,6 +26,7 @@ from app.security import require_role
 from app.services.classification_service import get_classifieur
 
 router = APIRouter(prefix="/reclamations", tags=["reclamations"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/")
@@ -106,42 +108,60 @@ def create_reclamation(
         except IntegrityError:
             db.rollback()
             continue
-        # The claim is committed before the AI call.
         try:
             result = get_classifieur().predict(payload.texte)
-            category = db.query(Categorie).filter_by(code=result.category_code).first()
-            if category is None:
-                raise ValueError(f"Unknown category code: {result.category_code}")
+        except Exception:
+            logger.exception("Classification IA indisponible pour la réclamation %s.", reclamation.id)
+            reclamation.statut = "À vérifier"
             db.add(
-                Prediction(
+                HistoriqueAction(
                     reclamation_id=reclamation.id,
-                    categorie_proposee_id=category.id,
-                    score_confiance=result.score,
-                    version_modele=result.version,
+                    action="Changement de statut",
+                    ancienne_valeur="Nouveau",
+                    nouvelle_valeur="À vérifier",
                 )
             )
-            if result.score < get_settings().confidence_threshold:
-                reclamation.statut = "\u00c0 v\u00e9rifier"
-                db.add(HistoriqueAction(
+            db.commit()
+            return {"reference_suivi": reference}
+
+        category = db.query(Categorie).filter_by(code=result.category_code).first()
+        if category is None:
+            logger.error(
+                "La classification IA a retourné une catégorie inconnue (%s) pour la réclamation %s.",
+                result.category_code,
+                reclamation.id,
+            )
+            reclamation.statut = "À vérifier"
+            db.add(
+                HistoriqueAction(
                     reclamation_id=reclamation.id,
                     action="Changement de statut",
                     ancienne_valeur="Nouveau",
-                    nouvelle_valeur="\u00c0 v\u00e9rifier",
-                ))
+                    nouvelle_valeur="À vérifier",
+                )
+            )
             db.commit()
-        except Exception:
-            # AI failures leave the claim available for manual handling.
-            db.rollback()
-            saved_reclamation = db.query(Reclamation).filter_by(reference_unique=reference).one()
-            if saved_reclamation.statut != "\u00c0 v\u00e9rifier":
-                saved_reclamation.statut = "\u00c0 v\u00e9rifier"
-                db.add(HistoriqueAction(
-                    reclamation_id=saved_reclamation.id,
+            return {"reference_suivi": reference}
+
+        db.add(
+            Prediction(
+                reclamation_id=reclamation.id,
+                categorie_proposee_id=category.id,
+                score_confiance=result.score,
+                version_modele=result.version,
+            )
+        )
+        if result.score < get_settings().confidence_threshold:
+            reclamation.statut = "À vérifier"
+            db.add(
+                HistoriqueAction(
+                    reclamation_id=reclamation.id,
                     action="Changement de statut",
                     ancienne_valeur="Nouveau",
-                    nouvelle_valeur="\u00c0 v\u00e9rifier",
-                ))
-                db.commit()
+                    nouvelle_valeur="À vérifier",
+                )
+            )
+        db.commit()
         return {"reference_suivi": reference}
 
     raise RuntimeError("Impossible de generer une reference de suivi unique.")

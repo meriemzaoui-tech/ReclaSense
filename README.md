@@ -1,52 +1,81 @@
 # ReclaSense
 
-Plateforme web de classification de réclamations clients multilingues (français, arabe, darija).
+Plateforme de gestion des réclamations clients multilingues (français, arabe et darija), avec proposition de catégorie par un modèle NLP et validation humaine obligatoire.
 
-## Stack
-- Front-end: React + TypeScript + Vite
-- Back-end: Python + FastAPI
-- Base de données: MySQL + SQLAlchemy + Alembic
-- IA: scikit-learn (TF-IDF + régression logistique / SVM linéaire)
-- Tests: pytest / Vitest
-- Déploiement: Docker Compose
+## Prérequis
 
-## Structure du projet
+- Python 3.12 ou plus récent
+- MySQL 8.0, local ou via Docker Compose
+- Git
 
-- backend/: API FastAPI, modèles SQLAlchemy, schémas Pydantic, routes, services, sécurité
-- ml/: pipeline de données et entraînement du modèle de classification
-- frontend/: application React + TypeScript
-- docs/: documentations et diagrammes
+Le modèle sklearn utilisé par défaut est versionné dans `ml/models/` avec ses métadonnées. Le back-end reste utilisable si le fichier du modèle est absent ou si l’inférence échoue : aucune prédiction n’est enregistrée et la réclamation passe à « À vérifier ».
 
-## Installation
+## Installation locale (PowerShell)
 
-1. Copier le fichier .env.example vers .env
-2. Configurer les variables MySQL et JWT
-3. Installer les dépendances backend et frontend
-4. Démarrer la base MySQL et les services
+Depuis la racine du dépôt :
 
-## Commandes
+```powershell
+Copy-Item .env.example .env
+```
 
-### Backend
-cd reclasense/backend
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+Modifier `.env` : renseigner les identifiants MySQL, un `JWT_SECRET` aléatoire et `SEED_ADMIN_PASSWORD`. Le fichier `.env` ne doit pas être commité.
 
-### Frontend
-cd reclasense/frontend
-npm install
-npm run dev -- --host 0.0.0.0
+Pour démarrer MySQL avec Docker :
 
-### MySQL via Docker Compose
-cd reclasense
+```powershell
 docker compose up -d db
+```
 
-## Rôles et catégories
-- Rôles: Client, Agent, Responsable
-- Statuts: Nouveau, À vérifier, En cours, Résolu, Clôturé
-- Catégories: C1 à C6
+Installer les dépendances du back-end :
 
-## Notes
-- Le module IA est abstrait dans le service de classification.
-- Si le modèle est absent, l'application reste utilisable manuellement.
+```powershell
+Set-Location backend
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+## Migrations et données initiales
+
+Depuis `backend/`, avec le venv activé et MySQL disponible :
+
+```powershell
+alembic upgrade head
+python -m app.seed
+```
+
+La migration `20261218_01` ajoute `users.actif` (actif par défaut) ; elle n’est pas appliquée automatiquement au démarrage. Le seed initialise les catégories C1–C6, les services et le compte Responsable `admin@reclasense.local`, avec le mot de passe configuré par `SEED_ADMIN_PASSWORD`.
+
+## Lancement de l’API
+
+Depuis `backend/`, avec le venv activé :
+
+```powershell
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+- Santé : <http://127.0.0.1:8000/health>
+- Documentation interactive : <http://127.0.0.1:8000/docs>
+
+Le seuil de confiance se configure avec `CONFIDENCE_THRESHOLD` (0,75 par défaut). Le chemin du modèle peut être remplacé par `CLASSIFIER_MODEL_PATH`. Une prédiction au-dessous du seuil est conservée, mais le dossier passe à « À vérifier ». C6 n’est jamais utilisée comme valeur de repli.
+
+## Routes back-end principales
+
+- `POST /reclamations/` : dépôt d’une réclamation et proposition IA si disponible
+- `GET /stats/dashboard` et `GET /stats/reclamations` : indicateurs pour les rôles Agent et Responsable ; filtres optionnels `date_debut` et `date_fin` au format date-heure ISO 8601
+- `/agents/` : création, liste, détail, désactivation, réactivation et dossiers d’agents ; accès Responsable uniquement
+- `POST /auth/login` : connexion ; les comptes inactifs ne peuvent pas se connecter
+- L’inscription publique `/auth/register` est supprimée : le Responsable crée les comptes Agent via `POST /agents/`
+
+Les statistiques de catégorie utilisent uniquement les catégories validées. Le taux de correction compare la catégorie validée à la dernière catégorie proposée ; le délai moyen de résolution est exprimé en heures. Les dates de période filtrent les réclamations selon leur date de création.
+
+## Tests
+
+Depuis `backend/`, avec le venv activé :
+
+```powershell
+python -m pytest -q
+```
+
+Les tests utilisent une base SQLite temporaire et n’exigent pas de migration MySQL préalable.
