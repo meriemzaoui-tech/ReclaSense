@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { font-family: 'Cairo', sans-serif; color: #1F2937; background: #F6F8FA; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { min-width: 320px; min-height: 100vh; margin: 0; font-size: 16px; }
+button, input { font: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid rgba(123, 30, 122, .35); outline-offset: 2px; }
+::selection { color: white; background: #124F5E; }
+.container-page { width: min(100% - 2rem, 1160px); margin-inline: auto; }
+.surface { @apply rounded-xl border border-slate-100 bg-white shadow-soft; }
+.text-balance { text-wrap: balance; }

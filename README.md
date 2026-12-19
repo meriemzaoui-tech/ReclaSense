@@ -5,6 +5,7 @@ Plateforme de gestion des réclamations clients multilingues (français, arabe e
 ## Prérequis
 
 - Python 3.12 ou plus récent
+- Node.js 20 ou plus récent et npm
 - MySQL 8.0, local ou via Docker Compose
 - Git
 
@@ -79,3 +80,22 @@ python -m pytest -q
 ```
 
 Les tests utilisent une base SQLite temporaire et n’exigent pas de migration MySQL préalable.
+
+## Lancement du front-end
+
+Dans un second terminal, depuis la racine du dépôt :
+
+```powershell
+Set-Location frontend
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+Vite démarre sur <http://localhost:5173>. `VITE_API_URL` désigne l’URL de l’API (par défaut `http://127.0.0.1:8000`). Pour produire le build de vérification :
+
+```powershell
+npm run build
+```
+
+L’interface utilise Cairo, la charte de `docs/design.md`, et mémorise la langue choisie (français ou arabe). Les parcours dépôt, suivi et espace de travail sont pour l’instant des écrans de base.

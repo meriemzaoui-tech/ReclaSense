@@ -1,6 +1,6 @@
 # RéclaSense – État du projet
 
-Dernière mise à jour : 18 décembre 2026
+Dernière mise à jour : 19 décembre 2026
 
 ## Contexte
 
@@ -13,7 +13,7 @@ Documents de conception et diagrammes : `docs/`. La proposition IA ne remplace j
 - Back-end : Python, FastAPI, SQLAlchemy et Alembic (`backend/`)
 - Base : MySQL 8.0
 - IA : scikit-learn, TF-IDF ; modèle et métadonnées dans `ml/models/`
-- Front-end : React, TypeScript et Vite (`frontend/`), hors périmètre de la présente mise à jour
+- Front-end : React, TypeScript, Vite, Tailwind CSS, React Router, i18next, Axios, Lucide et Recharts (`frontend/`)
 - Tests back-end : pytest
 - Configuration locale : `.env` à la racine (ignoré par Git), modèle optionnel
 
@@ -29,10 +29,13 @@ Documents de conception et diagrammes : `docs/`. La proposition IA ne remplace j
 - Migration `20261218_01_user_actif.py` créée pour ajouter `users.actif`, avec valeur par défaut active. **À appliquer** sur les bases existantes ; elle n’a pas été exécutée dans cette tâche.
 - Routes de réclamations : dépôt, suivi, liste/filtres, détail interne, validation/correction de catégorie, changement de statut, historique, notes et archivage logique.
 - Tests : `python -m pytest -q` depuis `backend/` — 65 tests passent.
+- Socle front-end initialisé : thème Tailwind conforme à `docs/design.md`, composants communs, layouts public/espace personnel, français/arabe avec RTL, client API et authentification par rôle.
+- Connexion branchée sur `POST /auth/login` puis `GET /auth/me` ; accueil public prêt, autres écrans métier encore vides.
+- CORS autorise `http://localhost:5173` pour l’API.
 
 ## Prochaines étapes du projet
 
-1. Initialiser ou finaliser l’interface React/TypeScript (non modifiée ici).
+1. Relier les écrans de dépôt, suivi, réclamations, statistiques et gestion d’agents aux routes API.
 2. Valider l’association catégorie → service et le jeu de données avec l’encadrant.
 3. Enrichir le corpus annoté, évaluer la baseline par langue et comparer d’autres modèles NLP.
 4. Finaliser le déploiement Docker et la documentation de livraison.
